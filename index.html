@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>个人复盘系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/crypto-js@4.2.0/crypto-js.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        darkbg: '#0f172a',
+                        cardbg: '#1e293b',
+                        tabactive: '#2563eb',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            height: 100%;
+        }
+        .lock-screen{
+            height:100vh;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+        }
+        .page{display:none;}
+        .page.active{display:block;}
+        .tab-btn.active{background-color:#2563eb;}
+    </style>
+</head>
+<body class="bg-darkbg text-slate-200 min-h-screen pb-20">
+    <!-- 解锁界面 -->
+    <div id="lockScreen" class="lock-screen">
+        <div class="w-full max-w-sm bg-cardbg rounded-xl p-6 shadow-lg mx-3">
+            <h2 class="text-xl font-bold text-primary mb-4 text-center">🔐 个人复盘系统</h2>
+            <input id="pwdInput" type="password" placeholder="输入解锁密码" class="w-full bg-slate-800 rounded-lg p-3 border border-slate-700 focus:border-primary focus:outline-none text-base mb-4">
+            <button onclick="unlockPage()" class="w-full bg-primary hover:bg-blue-600 py-3 rounded-lg transition text-base">解锁进入</button>
+            <div class="mt-4 text-slate-400 text-sm text-center">首次打开请设置密码，请妥善保管</div>
+        </div>
+    </div>
+
+    <!-- 主应用容器 -->
+    <div id="mainApp" class="max-w-3xl mx-auto p-3 md:p-6 hidden">
+        <!-- 顶部栏 -->
+        <header class="mb-6 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+            <h1 class="text-xl md:text-2xl font-bold text-primary">
+                <i class="fa fa-book mr-2"></i>复盘系统
+            </h1>
+            <div class="flex gap-2 items-center flex-wrap">
+                <button onclick="changePassword()" class="bg-slate-700 hover:bg-slate-600 px-3 py-2.5 rounded-lg transition text-base">
+                    <i class="fa fa-key"></i>
+                </button>
+                <button onclick="exportJson()" class="bg-slate-700 hover:bg-slate-600 px-3 py-2.5 rounded-lg transition text-base">
+                    <i class="fa fa-download"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- ========== 页面1：日复盘 ========== -->
+        <div id="pageDaily" class="page active">
+            <div class="flex gap-2 items-center mb-4">
+                <input type="date" id="datePicker" class="flex-1 bg-cardbg px-3 py-2.5 rounded-lg border border-slate-600 focus:outline-none focus:border-primary text-base">
+                <button onclick="saveData()" class="bg-primary hover:bg-blue-600 px-4 py-2.5 rounded-lg transition text-base">
+                    <i class="fa fa-save mr-1"></i>保存
+                </button>
+            </div>
+
+            <div class="bg-cardbg rounded-xl p-4 md:p-5 space-y-4 shadow-lg">
+                <div>
+                    <label class="block mb-1.5 font-medium text-slate-300">
+                        <i class="fa fa-heart-o mr-1"></i>今日情绪 & 状态
+                    </label>
+                    <textarea id="mood" rows="2" class="w-full bg-slate-800 rounded-lg p-3 border border-slate-700 focus:border-primary focus:outline-none text-base"></textarea>
+                </div>
+                <div>
+                    <label class="block mb-1.5 font-medium text-slate-300">
+                        <i class="fa fa-check-square-o mr-1"></i>今日完成事项
+                    </label>
+                    <textarea id="finished" rows="4" class="w-full bg-slate-800 rounded-lg p-3 border border-slate-700 focus:border-primary focus:outline-none text-base" placeholder="逐条记录已经做完的工作、任务"></textarea>
+                </div>
+                <div>
+                    <label class="block mb-1.5 font-medium text-slate-300">
+                        <i class="fa fa-lightbulb-o mr-1"></i>问题、失误与反思
+                    </label>
+                    <textarea id="reflect" rows="4" class="w-full bg-slate-800 rounded-lg p-3 border border-slate-700 focus:border-primary focus:outline-none text-base" placeholder="哪里做得不好？原因是什么？"></textarea>
+                </div>
+                <div>
+                    <label class="block mb-1.5 font-medium text-slate-300">
+                        <i class="fa fa-star-o mr-1"></i>收获与感悟
+                    </label>
+                    <textarea id="gain" rows="3" class="w-full bg-slate-800 rounded-lg p-3 border border-slate-700 focus:border-primary focus:outline-none text-base"></textarea>
+                </div>
+                <div>
+                    <label class="block mb-1.5 font-medium text-slate-300">
+                        <i class="fa fa-calendar mr-1"></i>明日核心计划
+                    </label>
+                    <textarea id="tomorrow" rows="4" class="w-full bg-slate-800 rounded-lg p-3 border border-slate-700 focus:border-primary focus:outline-none text-base"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-3 pt-2">
+                    <button onclick="copyDailyText()" class="bg-slate-700 hover:bg-slate-600 py-3 rounded-lg transition text-base">
+                        <i class="fa fa-copy mr-1"></i>复制文本
+                    </button>
+                    <button onclick="clearToday()" class="bg-red-800 hover:bg-red-700 py-3 rounded-lg transition text-base">
+                        <i class="fa fa-trash mr-1"></i>清空当日
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 页面2：周复盘（自动汇总） ========== -->
+        <div id="pageWeek" class="page">
+            <div class="flex gap-2 items-center mb-4">
+                <button onclick="prevWeek()" class="bg-slate-700 px-3 py-2 rounded-lg">←</button>
+                <div id="weekRange" class="flex-1 text-center font-medium py-2"></div>
+                <button onclick="nextWeek()" class="bg-slate-700 px-3 py-2 rounded-lg">→</button>
+                <button onclick="refreshWeekReport()" class="bg-primary px-3 py-2 rounded-lg">刷新汇总</button>
+            </div>
+            <div class="bg-cardbg rounded-xl p-4 md:p-5 space-y-4 shadow-lg">
+                <div>
+                    <label class="block mb-1.5 font-medium text-slate-300">📋 本周自动汇总（来自每日复盘）</label>
+                    <textarea id="weekAutoSummary" readonly rows="10" class="w-full bg-slate-900 rounded-lg p-3 border border-slate-700 text-base"></textarea>
+                </div>
+                <div>
+                    <label class="block mb-1.5 font-medium text-slate-300">✍️ 本周总结（手动补充）</label>
+                    <textarea id="weekManualSummary" rows="4" class="w-full bg-slate-800 rounded-lg p-3 border border-slate-700 focus:border-primary focus:outline-none text-base"></textarea>
+                </div>
+                <div>
+                    <label class="block mb-1.5 font-medium text-slate-300">🎯 下周目标与规划</label>
+                    <textarea id="weekNextPlan" rows="4" class="w-full bg-slate-800 rounded-lg p-3 border border-slate-700 focus:border-primary focus:outline-none text-base"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-3 pt-2">
+                    <button onclick="saveWeekReport()" class="bg-primary hover:bg-blue-600 py-3 rounded-lg transition text-base">
+                        <i class="fa fa-save mr-1"></i>保存周复盘
+                    </button>
+                    <button onclick="copyWeekText()" class="bg-slate-700 hover:bg-slate-600 py-3 rounded-lg transition text-base">
+                        <i class="fa fa-copy mr-1"></i>复制全文
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 页面3：数据看板 ========== -->
+        <div id="pageDashboard" class="page">
+            <h2 class="text-lg font-semibold mb-4">📊 复盘数据看板</h2>
+            <div class="grid grid-cols-2 gap-3 mb-5">
+                <div class="bg-cardbg p-4 rounded-xl text-center">
+                    <div id="statTotalDays" class="text-3xl text-primary font-bold">0</div>
+                    <div class="text-slate-400 text-sm">总记录天数</div>
+                </div>
+                <div class="bg-cardbg p-4 rounded-xl text-center">
+                    <div id="statTotalWeek" class="text-3xl text-primary font-bold">0</div>
+                    <div class="text-slate-400 text-sm">已保存周复盘</div>
+                </div>
+            </div>
+            <div class="bg-cardbg rounded-xl p-4 shadow-lg">
+                <h3 class="font-medium mb-3">最近记录日期列表</h3>
+                <div id="dateList" class="max-h-64 overflow-y-auto space-y-2 text-sm"></div>
+            </div>
+        </div>
+
+        <!-- 底部Tab导航（手机固定底部） -->
+        <div class="fixed bottom-0 left-0 right-0 bg-cardbg flex border-t border-slate-700">
+            <button onclick="switchPage('pageDaily')" class="tab-btn active flex-1 py-3 text-base">
+                <i class="fa fa-calendar-o block mb-1"></i>日复盘
+            </button>
+            <button onclick="switchPage('pageWeek')" class="tab-btn flex-1 py-3 text-base">
+                <i class="fa fa-list-alt block mb-1"></i>周复盘
+            </button>
+            <button onclick="switchPage('pageDashboard')" class="tab-btn flex-1 py-3 text-base">
+                <i class="fa fa-bar-chart block mb-1"></i>数据看板
+            </button>
+        </div>
+    </div>
+
+<script>
+    const DATA_KEY = "dailyReviewSecureData";
+    const WEEK_KEY = "weeklyReviewStore";
+    const PWD_HASH_KEY = "dailyReviewPwdHash";
+    let masterPassword = "";
+    let allData = {};
+    let weekData = {};
+    let currentWeekStart = getWeekStart(new Date());
+
+    //==== 基础工具函数 ====
+    function getTodayStr(){
+        const d = new Date();
+        return d.toISOString().split('T')[0];
+    }
+    // 获取周一日期
+    function getWeekStart(date){
+        const d = new Date(date);
+        const day = d.getDay() || 7;
+        d.setDate(d.getDate() - day + 1);
+        return d.toISOString().split('T')[0];
+    }
+    function addDays(dateStr, days){
+        const d = new Date(dateStr);
+        d.setDate(d.getDate()+days);
+        return d.toISOString().split('T')[0];
+    }
+
+    //==== AES加密 ====
+    function encryptData(plainObj, pwd){
+        return CryptoJS.AES.encrypt(JSON.stringify(plainObj), pwd).toString();
+    }
+    function decryptData(cipherStr, pwd){
+        try{
+            const bytes = CryptoJS.AES.decrypt(cipherStr, pwd);
+            return JSON.parse(bytes.toString(CryptoJS.enc.Utf8));
+        }catch(e){return null;}
+    }
+    function getPwdHash(pwd){
+        return CryptoJS.SHA256(pwd).toString();
+    }
+
+    //==== 解锁逻辑 ====
+    function unlockPage(){
+        const inputPwd = document.getElementById("pwdInput").value.trim();
+        if(!inputPwd){alert("请输入密码");return;}
+        const savedHash = localStorage.getItem(PWD_HASH_KEY);
+        if(!savedHash){
+            if(confirm("首次使用，确认以此作为解锁密码？")){
+                localStorage.setItem(PWD_HASH_KEY, getPwdHash(inputPwd));
+                masterPassword = inputPwd;
+                enterApp();
+            }
+            return;
+        }
+        if(getPwdHash(inputPwd) !== savedHash){alert("密码错误");return;}
+        masterPassword = inputPwd;
+        enterApp();
+    }
+    function enterApp(){
+        document.getElementById("lockScreen").style.display = "none";
+        document.getElementById("mainApp").classList.remove("hidden");
+        loadAllSecureData();
+        initDatePicker();
+        loadData();
+        refreshWeekReport();
+        refreshDashboard();
+    }
+    function changePassword(){
+        const newPwd = prompt("输入新解锁密码：");
+        if(!newPwd) return;
+        localStorage.setItem(DATA_KEY, encryptData(allData, newPwd));
+        localStorage.setItem(WEEK_KEY, encryptData(weekData, newPwd));
+        localStorage.setItem(PWD_HASH_KEY, getPwdHash(newPwd));
+        masterPassword = newPwd;
+        alert("密码修改成功");
+    }
+    document.getElementById("pwdInput").addEventListener("keydown",e=>e.key==="Enter"&&unlockPage());
+
+    //==== 数据加载与持久化 ====
+    function loadAllSecureData(){
+        const dataCipher = localStorage.getItem(DATA_KEY);
+        const weekCipher = localStorage.getItem(WEEK_KEY);
+        allData = dataCipher ? decryptData(dataCipher, masterPassword) : {};
+        weekData = weekCipher ? decryptData(weekCipher, masterPassword) : {};
+    }
+    function persistAll(){
+        localStorage.setItem(DATA_KEY, encryptData(allData, masterPassword));
+        localStorage.setItem(WEEK_KEY, encryptData(weekData, masterPassword));
+    }
+
+    //==== 日复盘逻辑 ====
+    const dateInput = document.getElementById('datePicker');
+    function initDatePicker(){
+        dateInput.value = getTodayStr();
+        dateInput.addEventListener('change', loadData);
+    }
+    function loadData(){
+        const date = dateInput.value;
+        const record = allData[date] || {mood:"",finished:"",reflect:"",gain:"",tomorrow:""};
+        document.getElementById("mood").value = record.mood;
+        document.getElementById("finished").value = record.finished;
+        document.getElementById("reflect").value = record.reflect;
+        document.getElementById("gain").value = record.gain;
+        document.getElementById("tomorrow").value = record.tomorrow;
+        window.scrollTo({top:0,behavior:"smooth"});
+    }
+    function saveData(){
+        const date = dateInput.value;
+        allData[date] = {
+            mood: document.getElementById("mood").value,
+            finished: document.getElementById("finished").value,
+            reflect: document.getElementById("reflect").value,
+            gain: document.getElementById("gain").value,
+            tomorrow: document.getElementById("tomorrow").value
+        };
+        persistAll();
+        alert("✅ 保存成功");
+        refreshWeekReport();
+        refreshDashboard();
+    }
+    function clearToday(){
+        if(!confirm("确定清空当日复盘？")) return;
+        const date = dateInput.value;
+        allData[date] = {mood:"",finished:"",reflect:"",gain:"",tomorrow:""};
+        persistAll();
+        loadData();
+        refreshWeekReport();
+        refreshDashboard();
+    }
+    function copyDailyText(){
+        const d = dateInput.value;
+        const r = allData[d]||{};
+        const text = `【${d} 每日复盘】\n情绪状态：${r.mood}\n今日完成：${r.finished}\n反思失误：${r.reflect}\n收获感悟：${r.gain}\n明日计划：${r.tomorrow}`;
+        navigator.clipboard.writeText(text).then(()=>alert("已复制"));
+    }
+
+    //==== 周复盘：自动汇总生成 ====
+    function refreshWeekReport(){
+        const s = currentWeekStart;
+        const e = addDays(s,6);
+        document.getElementById("weekRange").innerText = `${s} ~ ${e}`;
+        let autoText = "====本周每日记录汇总====\n";
+        for(let i=0;i<7;i++){
+            const day = addDays(s,i);
+            const rec = allData[day];
+            if(!rec) continue;
+            autoText += `\n【${day}】\n✅完成：${rec.finished||"无"}\n💡反思：${rec.reflect||"无"}\n📖感悟：${rec.gain||"无"}\n`;
+        }
+        document.getElementById("weekAutoSummary").value = autoText;
+        const weekKey = s;
+        const wk = weekData[weekKey] || {manual:"",nextPlan:""};
+        document.getElementById("weekManualSummary").value = wk.manual;
+        document.getElementById("weekNextPlan").value = wk.nextPlan;
+    }
+    function prevWeek(){
+        currentWeekStart = addDays(currentWeekStart, -7);
+        refreshWeekReport();
+    }
+    function nextWeek(){
+        currentWeekStart = addDays(currentWeekStart, 7);
+        refreshWeekReport();
+    }
+    function saveWeekReport(){
+        const wkKey = currentWeekStart;
+        weekData[wkKey] = {
+            manual: document.getElementById("weekManualSummary").value,
+            nextPlan: document.getElementById("weekNextPlan").value
+        };
+        persistAll();
+        alert("✅周复盘已保存");
+        refreshDashboard();
+    }
+    function copyWeekText(){
+        const auto = document.getElementById("weekAutoSummary").value;
+        const manual = document.getElementById("weekManualSummary").value;
+        const plan = document.getElementById("weekNextPlan").value;
+        const full = auto + "\n【本周总结】\n"+manual+"\n【下周规划】\n"+plan;
+        navigator.clipboard.writeText(full).then(()=>alert("已复制"));
+    }
+
+    //==== 数据看板 ====
+    function refreshDashboard(){
+        const dayKeys = Object.keys(allData).sort();
+        const weekKeys = Object.keys(weekData);
+        document.getElementById("statTotalDays").innerText = dayKeys.length;
+        document.getElementById("statTotalWeek").innerText = weekKeys.length;
+        const listDom = document.getElementById("dateList");
+        listDom.innerHTML = "";
+        dayKeys.reverse().forEach(dt=>{
+            const item = document.createElement("div");
+            item.className = "bg-slate-800 p-2 rounded cursor-pointer hover:bg-slate-700";
+            item.innerText = dt;
+            item.onclick = ()=>{
+                switchPage("pageDaily");
+                dateInput.value = dt;
+                loadData();
+            };
+            listDom.appendChild(item);
+        });
+    }
+
+    //==== Tab页面切换 ====
+    function switchPage(pageId){
+        document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+        document.getElementById(pageId).classList.add("active");
+        document.querySelectorAll(".tab-btn").forEach(t=>t.classList.remove("active"));
+        event.target.closest(".tab-btn").classList.add("active");
+        window.scrollTo(0,0);
+    }
+
+    //==== 导出备份 ====
+    function exportJson(){
+        const pack = {daily:allData, weekly:weekData};
+        const cipher = encryptData(pack, masterPassword);
+        const blob = new Blob([cipher],{type:"text/plain"});
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `复盘完整备份_${getTodayStr()}.txt`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+</script>
+</body>
+</html>
